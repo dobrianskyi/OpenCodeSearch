@@ -7,21 +7,21 @@ import { KIND_COLOR, P } from "./style"
 
 /** Labels of the kinds, in the order the filters list them. */
 export const KIND_LABEL: Record<Kind, string> = {
-  user: "Мои сообщения",
-  assistant: "Ответы",
-  tool: "Инструменты",
-  shell: "Терминал",
-  reasoning: "Рассуждения",
-  system: "Служебные",
+  user: "My messages",
+  assistant: "Replies",
+  tool: "Tools",
+  shell: "Terminal",
+  reasoning: "Reasoning",
+  system: "System",
 }
 
 const KIND_SHORT: Record<Kind, string> = {
-  user: "Вы",
-  assistant: "Ассистент",
-  tool: "Инструмент",
-  shell: "Терминал",
-  reasoning: "Рассуждение",
-  system: "Служебное",
+  user: "You",
+  assistant: "Assistant",
+  tool: "Tool",
+  shell: "Terminal",
+  reasoning: "Reasoning",
+  system: "System",
 }
 
 const ORDER: Kind[] = ["user", "assistant", "tool", "shell", "reasoning", "system"]
@@ -41,13 +41,7 @@ function Marked(props: { pieces: readonly Piece[] }) {
   return <For each={props.pieces}>{(piece) => (piece.mark ? <mark>{piece.text}</mark> : piece.text)}</For>
 }
 
-function plural(count: number, one: string, few: string, many: string) {
-  const ten = count % 10
-  const hundred = count % 100
-  if (ten === 1 && hundred !== 11) return one
-  if (ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14)) return few
-  return many
-}
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
 export function SearchView(props: ViewProps) {
   const { ctx, index } = props
@@ -115,9 +109,8 @@ export function SearchView(props: ViewProps) {
 
   const status = () => {
     const progress = index.progress()
-    if (progress && progress.total > 0) return `Индексация ${progress.done} из ${progress.total}…`
-    const count = index.docs().size
-    return `${count} ${plural(count, "сессия", "сессии", "сессий")} в индексе`
+    if (progress && progress.total > 0) return `Indexing ${progress.done} of ${progress.total}…`
+    return `${plural(index.docs().size, "session", "sessions")} indexed`
   }
 
   return (
@@ -127,22 +120,22 @@ export function SearchView(props: ViewProps) {
           type="search"
           size="large"
           autofocus
-          label="Поиск по тексту сессий"
-          placeholder="Номер задачи, имя файла, фраза из переписки…"
+          label="Search session text"
+          placeholder="Task number, file name, a phrase from the chat…"
           value={query()}
           onInput={type}
         />
         <Show when={projects().length > 1}>
           <ctx.ui.Select
-            label="Проект"
-            options={[{ value: ALL, label: "Все проекты" }, ...projects().map(([value, label]) => ({ value, label }))]}
+            label="Project"
+            options={[{ value: ALL, label: "All projects" }, ...projects().map(([value, label]) => ({ value, label }))]}
             value={project()}
             onChange={setProject}
           />
         </Show>
       </div>
 
-      <div class={P + "-filters"} role="group" aria-label="Где искать">
+      <div class={P + "-filters"} role="group" aria-label="Where to search">
         <For each={ORDER}>
           {(kind) => (
             <button
@@ -150,7 +143,7 @@ export function SearchView(props: ViewProps) {
               class={P + "-chip"}
               aria-pressed={kinds().has(kind)}
               onClick={() => toggle(kind)}
-              title={kinds().has(kind) ? "Не искать здесь" : "Искать и здесь"}
+              title={kinds().has(kind) ? "Exclude from search" : "Include in search"}
             >
               <span class={P + "-dot"} style={{ background: KIND_COLOR[kind] }} />
               {KIND_LABEL[kind]}
@@ -171,7 +164,7 @@ export function SearchView(props: ViewProps) {
         >
           {(error) => (
             <span class={P + "-status"} data-error title={error()}>
-              Не все сессии прочитаны · {status()}
+              Some sessions could not be read · {status()}
             </span>
           )}
         </Show>
@@ -186,24 +179,25 @@ export function SearchView(props: ViewProps) {
                 when={debounced().trim()}
                 fallback={
                   <>
-                    <strong>Поиск по всему тексту сессий</strong>
+                    <strong>Search the full text of your sessions</strong>
                     <p>
-                      Ищем в сессиях из списка слева: в ваших сообщениях, ответах, вызовах инструментов и выводе терминала.
-                      Сессии субагентов и архив не входят. Слова через пробел ищутся вместе, «фраза в кавычках» — целиком.
+                      Searches the sessions in the sidebar: your messages, replies, tool calls and terminal output.
+                      Subagent and archived sessions are left out. Words match anywhere in a session; "quoted phrases"
+                      match as a whole.
                     </p>
                   </>
                 }
               >
-                <strong>Ничего не найдено</strong>
+                <strong>No matches</strong>
                 <p>
-                  Попробуйте другое слово или включите больше источников выше.
-                  <Show when={index.progress()}> Индекс ещё строится.</Show>
+                  Try another word, or turn on more sources above.
+                  <Show when={index.progress()}> The index is still being built.</Show>
                 </p>
               </Show>
             </div>
           }
         >
-          <div class={P + "-list"} ref={list} role="listbox" aria-label="Найденные сессии">
+          <div class={P + "-list"} ref={list} role="listbox" aria-label="Matching sessions">
             <For each={results()}>
               {(result, at) => (
                 <div
@@ -220,7 +214,7 @@ export function SearchView(props: ViewProps) {
                   <div class={P + "-row-meta"}>
                     <span>{[result.doc.project, date(result.doc.updated)].filter(Boolean).join(" · ")}</span>
                     <Show when={result.count > 0}>
-                      <span class={P + "-count"} title="Совпадений в тексте">
+                      <span class={P + "-count"} title="Matches in the text">
                         {result.count}
                       </span>
                     </Show>
@@ -239,19 +233,19 @@ export function SearchView(props: ViewProps) {
                         <Marked pieces={result().title} />
                       </div>
                       <div class={P + "-head-meta"}>
-                        {[result().doc.project, `обновлена ${date(result().doc.updated)}`].filter(Boolean).join(" · ")}
+                        {[result().doc.project, `updated ${date(result().doc.updated)}`].filter(Boolean).join(" · ")}
                       </div>
                     </div>
                     <ctx.ui.Button variant="contrast" size="small" icon="arrow-right" onClick={() => props.open(result().doc)}>
-                      Открыть
+                      Open
                     </ctx.ui.Button>
                   </div>
                   <Show when={result().hits.length === 0}>
-                    <div class={P + "-more"}>Совпадение в заголовке.</div>
+                    <div class={P + "-more"}>Matched in the title.</div>
                   </Show>
                   <For each={result().hits}>
                     {(hit) => (
-                      <div class={P + "-hit"} onClick={() => props.open(result().doc)} title="Открыть сессию">
+                      <div class={P + "-hit"} onClick={() => props.open(result().doc)} title="Open session">
                         <div class={P + "-hit-meta"}>
                           <span class={P + "-kind"}>
                             <span class={P + "-dot"} style={{ background: KIND_COLOR[hit.entry.kind] }} />
@@ -272,8 +266,8 @@ export function SearchView(props: ViewProps) {
                   <Show when={result().rest > 0}>
                     <div class={P + "-more"}>
                       {result().partial
-                        ? `Ещё ${result().rest} — только с частью слов запроса.`
-                        : `Ещё ${result().rest} не показано.`}
+                        ? `${result().rest} more with only some of the words.`
+                        : `${result().rest} more not shown.`}
                     </div>
                   </Show>
                 </>
@@ -285,13 +279,13 @@ export function SearchView(props: ViewProps) {
 
       <div class={P + "-foot"}>
         <span>
-          <kbd>↑</kbd> <kbd>↓</kbd> выбрать
+          <kbd>↑</kbd> <kbd>↓</kbd> select
         </span>
         <span>
-          <kbd>Enter</kbd> открыть сессию
+          <kbd>Enter</kbd> open session
         </span>
         <span>
-          <kbd>Esc</kbd> закрыть
+          <kbd>Esc</kbd> close
         </span>
       </div>
     </div>

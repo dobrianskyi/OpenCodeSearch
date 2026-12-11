@@ -4,7 +4,7 @@ import { Command, createKeyed, Plugin, Store, Style, TitlebarItem, type DialogHa
 import { KINDS, type Kind } from "./extract"
 import { createIndex } from "./indexer"
 import type { Doc } from "./search"
-import { STYLE } from "./style"
+import { STYLE, TITLEBAR_TITLE } from "./style"
 import { SearchView } from "./view"
 
 const DEFAULT_KINDS: Kind[] = ["user", "assistant", "tool", "shell", "system"]
@@ -56,7 +56,7 @@ export default Plugin.define({
         })
         const close = () => handle.close()
         return (
-          <ctx.ui.Dialog title="Поиск по тексту сессий" size="x-large">
+          <ctx.ui.Dialog title="Search session text" size="x-large">
             <SearchView
               ctx={ctx}
               index={index}
@@ -78,10 +78,10 @@ export default Plugin.define({
 
     ctx.add(Command, () => ({
       id: "open",
-      title: "Поиск по тексту сессий",
-      description: "Ищет в сообщениях, ответах и выводе инструментов всех сессий слева",
-      keywords: "search find text full-text sessions поиск текст сессии найти",
-      group: "Поиск",
+      title: "Search session text",
+      description: "Full-text search in the messages, replies and tool output of the sessions in the sidebar",
+      keywords: "search find text full-text sessions grep поиск",
+      group: "Search",
       bind: "mod+shift+k",
       slash: { name: "search", arguments: true as const },
       run: (input) => show(input?.trim() || undefined),
@@ -89,14 +89,14 @@ export default Plugin.define({
 
     ctx.add(Command, () => ({
       id: "titlebar",
-      title: prefs.value.titlebar ? "Поиск по тексту: убрать кнопку из заголовка" : "Поиск по тексту: показать кнопку в заголовке",
-      group: "Поиск",
+      title: prefs.value.titlebar ? "Search session text: hide titlebar button" : "Search session text: show titlebar button",
+      group: "Search",
       run: () => prefs.update((draft) => void (draft.titlebar = !draft.titlebar)),
     }))
 
     ctx.add(TitlebarItem, () =>
       prefs.value.titlebar
-        ? { id: "open", label: "Поиск", title: "Поиск по тексту сессий", icon: "magnifying-glass" as const, run: () => show() }
+        ? { id: "open", label: "Search", title: TITLEBAR_TITLE, icon: "magnifying-glass" as const, run: () => show() }
         : undefined,
     )
 
@@ -119,9 +119,9 @@ export default Plugin.define({
             return {
               id: `session-${doc.server === "sidecar" ? "" : `${encodeURIComponent(doc.server)}-`}${doc.id}`,
               title: doc.title,
-              description: [doc.project, "найдено в тексте сессии"].filter(Boolean).join(" · "),
+              description: [doc.project, "found in session text"].filter(Boolean).join(" · "),
               keywords: index.keywords(key),
-              group: "Сессии: поиск по тексту",
+              group: "Sessions: full text",
               run: () => open(doc),
             }
           }),

@@ -1,6 +1,9 @@
 /** Class prefix of every element the plugin renders. */
 export const P = "ocs"
 
+/** The titlebar item's accessible name; the style below finds the item by it. */
+export const TITLEBAR_TITLE = "Search session text"
+
 const v = (name: string, fallback: string) => `var(--v2-${name}, ${fallback})`
 
 const text = v("text-text-base", "#ededed")
@@ -13,6 +16,12 @@ const accent = v("text-text-accent", "#7aa2ff")
 const mono = v("font-family-code", "ui-monospace, monospace")
 
 export const STYLE = `
+/* The host draws titlebar items as its accent-blue update pill; draw ours like the neighbouring titlebar buttons. */
+[data-slot="titlebar-update"]:has(> button[aria-label="${TITLEBAR_TITLE}"]) { background: transparent; }
+[data-slot="titlebar-update"] > button[aria-label="${TITLEBAR_TITLE}"] { color: ${faint}; }
+[data-slot="titlebar-update"] > button[aria-label="${TITLEBAR_TITLE}"]:hover,
+[data-slot="titlebar-update"] > button[aria-label="${TITLEBAR_TITLE}"]:focus-visible { color: ${text}; background: ${hover}; }
+[data-slot="titlebar-update"] > button[aria-label="${TITLEBAR_TITLE}"] [data-slot="titlebar-update-label"] { color: inherit; }
 .${P} { display: flex; flex-direction: column; gap: 10px; height: min(520px, 68vh); min-height: 0; color: ${text}; font-size: 13px; }
 .${P}-bar { display: flex; align-items: center; gap: 8px; }
 .${P}-bar > :first-child { flex: 1; min-width: 0; }

@@ -92,7 +92,7 @@ export function createIndex(servers: Accessor<readonly ServerRef[]>, signal: Abo
         cursor?: { next?: string | null }
       }>,
     )
-    const title = session.title?.trim() || "Без названия"
+    const title = session.title?.trim() || "Untitled"
     const directory = project?.canonical ?? project?.worktree ?? ""
     const entries = sessionEntries(messages)
     const key = `${server.id}\n${session.id}`
