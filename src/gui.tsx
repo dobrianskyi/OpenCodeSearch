@@ -1,9 +1,10 @@
 import { Schema } from "effect"
 import { createEffect, getOwner, onCleanup, runWithOwner } from "solid-js"
 import { Command, createKeyed, Plugin, Store, Style, TitlebarItem, type DialogHandle, type ServerRef } from "@opencode/plugin/gui"
-import { KINDS, type Kind } from "./extract"
+import { KINDS, type Entry, type Kind } from "./extract"
 import { createIndex } from "./indexer"
 import type { Doc } from "./search"
+import { reveal } from "./reveal"
 import { STYLE, TITLEBAR_TITLE } from "./style"
 import { SearchView } from "./view"
 
@@ -41,7 +42,16 @@ export default Plugin.define({
       () => void index.refresh(),
     )
 
-    const open = (doc: Doc) => ctx.tabs.open({ server: doc.server, id: doc.id }, { focus: true })
+    // One reveal at a time: opening another place stops the one before.
+    let revealing: AbortController | undefined
+    ctx.signal.addEventListener("abort", () => revealing?.abort())
+    const open = (doc: Doc, entry?: Entry, words: readonly string[] = []) => {
+      revealing?.abort()
+      ctx.tabs.open({ server: doc.server, id: doc.id }, { focus: true })
+      if (!entry) return
+      const controller = (revealing = new AbortController())
+      void reveal({ session: doc.id, at: entry.at, words }, () => ctx.sessions.current()?.id, controller.signal).catch(() => {})
+    }
 
     let query = ""
     let dialog: DialogHandle | undefined
@@ -64,9 +74,9 @@ export default Plugin.define({
               onQuery={(value) => (query = value)}
               kinds={kinds()}
               onKinds={(next) => prefs.update((draft) => void (draft.kinds = next))}
-              open={(doc) => {
+              open={(doc, entry, words) => {
                 close()
-                open(doc)
+                open(doc, entry, words)
               }}
             />
           </ctx.ui.Dialog>

@@ -107,3 +107,34 @@ test("keywords put conversation before tools and stop at the limit", () => {
   assert.ok(!words.includes("Нужно вызвать"), "reasoning stays out of the palette")
   assert.equal(keywords("T", entries, 40), "T\nСоздай задачу в Jira про экспорт")
 })
+
+test("gives each entry the app's timeline ids: part ids per message, and the turn it belongs to", () => {
+  const entries = sessionEntries([
+    { id: "u1", type: "user", text: "first", time: { created: 1 } },
+    {
+      id: "a1",
+      type: "assistant",
+      time: { created: 2 },
+      content: [
+        { type: "reasoning", text: "think" },
+        { type: "text", text: "" },
+        { type: "tool", id: "call_9", name: "read", time: { created: 3 }, state: { status: "completed", input: { path: "x" }, content: [{ type: "text", text: "out" }] } },
+        { type: "text", text: "second text" },
+      ],
+    },
+    { id: "s1", type: "shell", command: "ls", output: { output: "a" }, time: { created: 4 } },
+    { id: "a2", type: "assistant", time: { created: 5 }, content: [{ type: "text", text: "after shell" }] },
+  ])
+  assert.deepEqual(
+    entries.map((entry) => [entry.kind, entry.at.part, entry.at.turn]),
+    [
+      ["user", "u1:text:0", "u1"],
+      ["reasoning", "a1:reasoning:0", "u1"],
+      ["tool", "call_9", "u1"],
+      // The empty text part still counts, as the app numbers it.
+      ["assistant", "a1:text:1", "u1"],
+      ["shell", "s1", "s1"],
+      ["assistant", "a2:text:0", "s1"],
+    ],
+  )
+})

@@ -66,6 +66,12 @@ export const STYLE = `
 .${P}-empty strong { color: ${text}; font-size: 14px; font-weight: 500; }
 .${P}-empty p { max-width: 440px; line-height: 1.5; margin: 0; }
 .${P}-foot { display: flex; align-items: center; gap: 14px; color: ${faint}; font-size: 12px; }
+::highlight(ocs-hit) { background-color: ${v("state-bg-warning", "rgba(255,197,61,.28)")}; color: ${text}; }
+[data-ocs-flash] { animation: ${P}-flash 1.8s ease-out; border-radius: 8px; }
+@keyframes ${P}-flash {
+  0%, 35% { box-shadow: 0 0 0 2px ${v("state-border-warning", "rgba(255,197,61,.6)")}; background-color: ${v("state-bg-warning", "rgba(255,197,61,.12)")}; }
+  100% { box-shadow: 0 0 0 2px transparent; background-color: transparent; }
+}
 .${P}-foot kbd { font-family: inherit; padding: 1px 5px; border-radius: 4px; border: 1px solid ${border}; color: ${muted}; font-size: 11px; }
 `
 

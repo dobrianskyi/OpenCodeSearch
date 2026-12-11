@@ -1,8 +1,8 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js"
 import type { Context } from "@opencode/plugin/gui"
-import type { Kind } from "./extract"
+import type { Entry, Kind } from "./extract"
 import type { SessionIndex } from "./indexer"
-import { search, type Doc, type Piece, type Result } from "./search"
+import { search, terms, type Doc, type Piece, type Result } from "./search"
 import { KIND_COLOR, P } from "./style"
 
 /** Labels of the kinds, in the order the filters list them. */
@@ -34,7 +34,8 @@ export interface ViewProps {
   readonly onQuery: (query: string) => void
   readonly kinds: readonly Kind[]
   readonly onKinds: (kinds: Kind[]) => void
-  readonly open: (doc: Doc) => void
+  /** Opens the session; with an entry, scrolls to it and highlights the words there. */
+  readonly open: (doc: Doc, entry?: Entry, words?: readonly string[]) => void
 }
 
 function Marked(props: { pieces: readonly Piece[] }) {
@@ -82,6 +83,9 @@ export function SearchView(props: ViewProps) {
     }),
   )
   const current = () => results()[Math.min(selected(), results().length - 1)]
+  /** Opens a result at a hit: the given one, else its first. */
+  const go = (result: Result, entry?: Entry) =>
+    props.open(result.doc, entry ?? result.hits[0]?.entry, terms(debounced()))
 
   createEffect(on(results, () => setSelected(0), { defer: true }))
   createEffect(
@@ -103,7 +107,7 @@ export function SearchView(props: ViewProps) {
     } else if (event.key === "Enter") {
       event.preventDefault()
       const result = current()
-      if (result) props.open(result.doc)
+      if (result) go(result)
     }
   }
 
@@ -206,7 +210,7 @@ export function SearchView(props: ViewProps) {
                   data-index={at()}
                   aria-selected={at() === selected()}
                   onClick={() => setSelected(at())}
-                  onDblClick={() => props.open(result.doc)}
+                  onDblClick={() => go(result)}
                 >
                   <div class={P + "-row-title"}>
                     <Marked pieces={result.title} />
@@ -236,7 +240,7 @@ export function SearchView(props: ViewProps) {
                         {[result().doc.project, `updated ${date(result().doc.updated)}`].filter(Boolean).join(" · ")}
                       </div>
                     </div>
-                    <ctx.ui.Button variant="contrast" size="small" icon="arrow-right" onClick={() => props.open(result().doc)}>
+                    <ctx.ui.Button variant="contrast" size="small" icon="arrow-right" onClick={() => go(result())}>
                       Open
                     </ctx.ui.Button>
                   </div>
@@ -245,7 +249,7 @@ export function SearchView(props: ViewProps) {
                   </Show>
                   <For each={result().hits}>
                     {(hit) => (
-                      <div class={P + "-hit"} onClick={() => props.open(result().doc)} title="Open session">
+                      <div class={P + "-hit"} onClick={() => go(result(), hit.entry)} title="Jump to this place in the session">
                         <div class={P + "-hit-meta"}>
                           <span class={P + "-kind"}>
                             <span class={P + "-dot"} style={{ background: KIND_COLOR[hit.entry.kind] }} />
@@ -282,7 +286,7 @@ export function SearchView(props: ViewProps) {
           <kbd>↑</kbd> <kbd>↓</kbd> select
         </span>
         <span>
-          <kbd>Enter</kbd> open session
+          <kbd>Enter</kbd> jump to the first match
         </span>
         <span>
           <kbd>Esc</kbd> close

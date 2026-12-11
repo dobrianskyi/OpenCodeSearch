@@ -16,6 +16,19 @@ export interface Entry {
   /** `text` folded for matching; the same length, so offsets carry over. */
   readonly folded: string
   readonly time: number
+  /** Where the text sits in the timeline, by the app's own ids. */
+  readonly at: Place
+}
+
+/**
+ * The app's timeline ids for a piece of text. `part` is the `data-timeline-part-id` the app renders it under:
+ * `<message>:text:<n>` and `<message>:reasoning:<n>` for text, the call id for a tool, the message id otherwise.
+ * `turn` is the user (or shell) message that starts its turn, which `#message-<turn>` scrolls to.
+ */
+export interface Place {
+  readonly message: string
+  readonly part: string
+  readonly turn: string
 }
 
 /** The longest text one entry keeps: a huge tool output keeps its head and tail. */
@@ -46,11 +59,11 @@ function clip(text: string): string {
   return `${text.slice(0, half)}\n…\n${text.slice(-half)}`
 }
 
-function entry(kind: Kind, text: string | undefined, time: number, label?: string): Entry[] {
+function entry(kind: Kind, text: string | undefined, time: number, at: Place, label?: string): Entry[] {
   const trimmed = text?.trim()
   if (!trimmed) return []
   const clipped = clip(trimmed)
-  return [{ kind, label, text: clipped, folded: fold(clipped), time }]
+  return [{ kind, label, text: clipped, folded: fold(clipped), time, at }]
 }
 
 /** Tool input as readable text: string values as they are, the rest as JSON. */
@@ -73,31 +86,38 @@ function toolOutput(content: unknown): string {
 
 type Loose = Record<string, any>
 
-/** The searchable entries of one message. Unknown message types give none. */
-export function messageEntries(message: Loose): Entry[] {
+/** The searchable entries of one message, in `turn`. Unknown message types give none. */
+export function messageEntries(message: Loose, turn = ""): Entry[] {
   const time: number = message?.time?.created ?? 0
+  const id: string = message?.id ?? ""
+  const own: Place = { message: id, part: id, turn: turn || id }
   switch (message?.type) {
     case "user":
-      return entry("user", message.text, time)
+      return entry("user", message.text, time, { ...own, part: `${id}:text:0` })
     case "synthetic":
     case "system":
     case "skill":
-      return entry("system", message.text, time, message.type === "skill" ? message.name : undefined)
+      return entry("system", message.text, time, own, message.type === "skill" ? message.name : undefined)
     case "compaction":
-      return entry("system", message.summary, time, "compaction")
+      return entry("system", message.summary, time, own, "compaction")
     case "shell":
-      return entry("shell", [message.command, message.output?.output].filter(Boolean).join("\n"), time, message.command)
-    case "assistant":
+      return entry("shell", [message.command, message.output?.output].filter(Boolean).join("\n"), time, own, message.command)
+    case "assistant": {
+      // The app numbers text and reasoning parts per message, empty ones included; tools go by their call id.
+      const count = { text: 0, reasoning: 0 }
       return (message.content ?? []).flatMap((part: Loose): Entry[] => {
-        if (part?.type === "text") return entry("assistant", part.text, time)
-        if (part?.type === "reasoning") return entry("reasoning", part.text, time)
+        if (part?.type === "text" || part?.type === "reasoning") {
+          const at = { ...own, part: `${id}:${part.type}:${count[part.type as "text" | "reasoning"]++}` }
+          return entry(part.type === "text" ? "assistant" : "reasoning", part.text, time, at)
+        }
         if (part?.type === "tool") {
           const state = part.state ?? {}
           const text = [toolInput(state.input), toolOutput(state.content), state.error?.message].filter(Boolean).join("\n")
-          return entry("tool", text, part.time?.created ?? time, part.name)
+          return entry("tool", text, part.time?.created ?? time, { ...own, part: String(part.id ?? id) }, part.name)
         }
         return []
       })
+    }
     default:
       return []
   }
@@ -105,7 +125,14 @@ export function messageEntries(message: Loose): Entry[] {
 
 /** All entries of a session: messages oldest first, the parts of a message in their order. */
 export function sessionEntries(messages: readonly Loose[]): Entry[] {
-  return [...messages].sort((a, b) => (a?.time?.created ?? 0) - (b?.time?.created ?? 0)).flatMap(messageEntries)
+  let turn = ""
+  return [...messages]
+    .sort((a, b) => (a?.time?.created ?? 0) - (b?.time?.created ?? 0))
+    .flatMap((message) => {
+      // As in the app's timeline, a turn starts at each user message or shell command.
+      if (message?.type === "user" || message?.type === "shell") turn = message.id ?? turn
+      return messageEntries(message, turn)
+    })
 }
 
 /**
