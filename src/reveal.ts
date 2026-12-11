@@ -1,4 +1,5 @@
 import { fold, type Entry, type Place } from "./extract.ts"
+import { phrase } from "./search.ts"
 
 /**
  * Scrolls the open session's timeline to a piece of text and highlights it.
@@ -23,7 +24,8 @@ const ACTIVE = "timeline-search-hit-active"
 const FIND_INPUT = '[data-component="timeline-search-bar"] input'
 const VIEWPORT = '[data-slot="session-timeline-scroll"] > .scroll-view__viewport'
 
-const log = (message: string, data?: unknown) => console.info(`[opencode-search] ${message}`, data ?? "")
+const log = (message: string, data?: unknown) =>
+  console.info(`[opencode-search] ${message}${data === undefined ? "" : ` ${JSON.stringify(data)}`}`)
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 async function until<T>(read: () => T | undefined | null | false, timeout: number, signal: AbortSignal): Promise<T | undefined> {
@@ -108,7 +110,7 @@ export interface Host {
 
 /** The text to put in the find bar: the query where the entry holds it whole, else its longest term there. */
 export function needle(entry: Entry, words: readonly string[], query: string): string | undefined {
-  const whole = fold(query.trim().replace(/"/g, ""))
+  const whole = phrase(query)
   const term = whole && entry.folded.includes(whole) ? whole : [...words].sort((a, b) => b.length - a.length).find((word) => entry.folded.includes(word))
   if (!term) return undefined
   const at = entry.folded.indexOf(term)
@@ -183,7 +185,7 @@ async function load(at: Place, signal: AbortSignal) {
 }
 
 /** Scrolls the timeline to a part itself: for tools, terminal output, reasoning, and when the find bar fails. */
-async function viaScroll(target: Target, here: () => boolean, signal: AbortSignal): Promise<boolean> {
+async function viaScroll(target: Target, query: string, here: () => boolean, signal: AbortSignal): Promise<boolean> {
   const at = target.entry.at
   if (!here() || signal.aborted) return false
   const element = part(at) ?? turn(at)
@@ -191,7 +193,8 @@ async function viaScroll(target: Target, here: () => boolean, signal: AbortSigna
     log("scroll: part not found", at)
     return false
   }
-  const marks = ranges(element, target.words)
+  const wanted = phrase(query)
+  const marks = (wanted.includes(" ") && ranges(element, [wanted]).length > 0 ? ranges(element, [wanted]) : ranges(element, target.words))
   const anchor = marks[0]?.startContainer.parentElement ?? element
   const viewport = anchor.closest<HTMLElement>(VIEWPORT) ?? visible(VIEWPORT)
 
@@ -248,5 +251,5 @@ export async function reveal(target: Target, query: string, host: Host, signal: 
     const text = needle(target.entry, target.words, query)
     if (text && (await viaFind(target, text, host, signal))) return true
   }
-  return viaScroll(target, here, signal)
+  return viaScroll(target, query, here, signal)
 }

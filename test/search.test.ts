@@ -63,8 +63,8 @@ test("finds a session by a task number that only its tool output and reply menti
   const docs = [doc("a", "Экспорт", [created, reply]), doc("b", "Другое", [{ type: "user", text: "привет", time: { created: 1 } }])]
   const results = search(docs, "pd-4821", { kinds: ALL })
   assert.deepEqual(results.map((result) => result.doc.id), ["a"])
-  assert.deepEqual(results[0]!.hits.map((hit) => hit.entry.kind), ["tool", "assistant"])
-  const marked = results[0]!.hits[1]!.pieces.filter((piece) => piece.mark).map((piece) => piece.text)
+  assert.deepEqual(results[0]!.hits.map((hit) => hit.entry.kind), ["assistant", "tool"])
+  const marked = results[0]!.hits[0]!.pieces.filter((piece) => piece.mark).map((piece) => piece.text)
   assert.deepEqual(marked, ["PD-4821"])
 })
 
@@ -78,6 +78,7 @@ test("needs every word somewhere in the session, keeps quoted phrases whole and 
   assert.equal(search(docs, "вызвать", { kinds: new Set<Kind>(["reasoning"]) }).length, 1)
   assert.equal(search(docs, "экспорт", { kinds: ALL, directory: "/other" }).length, 0)
   assert.deepEqual(terms('  PD-1  "две  фразы" pd-1 '), ["pd-1", "две  фразы"])
+  assert.deepEqual(terms("нет. (PD-7), .env «слово»"), ["нет", "pd-7", ".env", "слово"])
 })
 
 test("ranks title matches first, then sessions with more hits", () => {
@@ -153,4 +154,18 @@ test("picks what to type into the app's find bar and which of its matches is our
   // Two matches in the user message come first; tool text is not in the find bar.
   assert.equal(findIndex(entries, reply, "PD-9"), 2)
   assert.equal(findIndex(entries, entries[0]!, "PD-9"), 0)
+})
+
+test("within a session, puts the exact phrase first and the conversation before tools", () => {
+  const docs = [
+    doc("a", "Plugin", [
+      { id: "u0", type: "user", text: "start", time: { created: 0 } },
+      // Older, and has every word, but apart and in a tool.
+      { id: "a0", type: "assistant", time: { created: 1 }, content: [{ type: "tool", id: "t0", name: "shell", time: { created: 1 }, state: { status: "completed", input: { command: "В API плагинов нет прокрутки ленты" }, content: [{ type: "text", text: "ok" }] } }] },
+      { id: "a1", type: "assistant", time: { created: 2 }, content: [{ type: "text", text: "Итак, нет прокрутки в API плагинов." }] },
+      { id: "a2", type: "assistant", time: { created: 3 }, content: [{ type: "text", text: "Ограничения:\n- В API плагинов\nпрокрутки нет. Переход…" }] },
+    ]),
+  ]
+  const hits = search(docs, "В API плагинов прокрутки нет.", { kinds: ALL })[0]!.hits
+  assert.deepEqual(hits.map((hit) => hit.entry.at.part), ["a2:text:0", "a1:text:0", "t0"])
 })

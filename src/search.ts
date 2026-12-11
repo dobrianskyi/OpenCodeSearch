@@ -28,7 +28,10 @@ export interface Hit {
 export interface Result {
   readonly doc: Doc
   readonly title: readonly Piece[]
-  /** The matching entries, oldest first. */
+  /**
+   * The matching entries, best first: the query as one phrase, then all its words, then some; within each, the
+   * conversation (user messages and replies) before tools and terminal output; then oldest first.
+   */
   readonly hits: readonly Hit[]
   readonly titleMatch: boolean
   /** All entries that matched some term, shown or not. */
@@ -42,10 +45,14 @@ export interface Result {
  * The query's terms: words split on spaces, or a "quoted phrase" kept whole. Folded like the text, so the match
  * ignores case and ё/е.
  */
+/** Sentence punctuation around a word, as in "нет." or "(PD-1)"; the word's own dots and dashes stay. */
+const EDGES = /^[(«“"'\[]+|[.,;:!?…)»”"'\]]+$/g
+
 export function terms(query: string): string[] {
   const out: string[] = []
   for (const match of query.matchAll(/"([^"]*)"|(\S+)/g)) {
-    const term = fold((match[1] ?? match[2] ?? "").trim())
+    const raw = match[1] ?? match[2] ?? ""
+    const term = fold((match[1] === undefined ? raw.replace(EDGES, "") : raw).trim())
     if (term && !out.includes(term)) out.push(term)
   }
   return out
@@ -86,9 +93,13 @@ export function pieces(text: string, marks: readonly [number, number][], offset 
   return out
 }
 
-/** The part of an entry around the first match, `radius` characters each side, cut at spaces where it can. */
-export function snippet(entry: Entry, words: readonly string[], radius = 120): Piece[] {
-  const first = ranges(entry.folded, words)[0]
+/**
+ * The part of an entry around its best match, `radius` characters each side, cut at spaces where it can: the phrase
+ * where the entry holds it, else the longest word, so a short word like "в" does not pick the place.
+ */
+export function snippet(entry: Entry, words: readonly string[], radius = 120, wanted = ""): Piece[] {
+  const focus = [wanted, ...[...words].sort((a, b) => b.length - a.length)].find((word) => word && entry.folded.includes(word))
+  const first = ranges(entry.folded, focus ? [focus] : words)[0]
   if (!first) return pieces(entry.text.slice(0, radius * 2), [])
   let start = Math.max(0, first[0] - radius)
   let end = Math.min(entry.text.length, first[1] + radius)
@@ -100,7 +111,9 @@ export function snippet(entry: Entry, words: readonly string[], radius = 120): P
     const cut = entry.text.lastIndexOf(" ", end)
     if (cut > first[1]) end = cut
   }
-  const out = pieces(entry.text.slice(start, end), ranges(entry.folded, words, start, end), start)
+  // The phrase alone where it is the focus: its words one by one would also mark every stray "в".
+  const marks = focus && focus === wanted ? [wanted] : words
+  const out = pieces(entry.text.slice(start, end), ranges(entry.folded, marks, start, end), start)
   if (start > 0) out.unshift({ text: "…", mark: false })
   if (end < entry.text.length) out.push({ text: "…", mark: false })
   return out
@@ -114,6 +127,13 @@ export interface SearchOptions {
   readonly snippets?: number
 }
 
+/** The query as one phrase: folded, quotes dropped, spaces collapsed. */
+export function phrase(query: string): string {
+  return fold(query.replace(/"/g, " ")).replace(/\s+/g, " ").trim().replace(EDGES, "")
+}
+
+const CONVERSATION = new Set<Kind>(["user", "assistant"])
+
 /**
  * The sessions where every term occurs, in the title or in entries of the chosen kinds. Sessions with the whole query
  * in one entry or in the title come first, then by hit count, then the newest.
@@ -121,6 +141,7 @@ export interface SearchOptions {
 export function search(docs: Iterable<Doc>, query: string, options: SearchOptions): Result[] {
   const words = terms(query)
   if (words.length === 0) return []
+  const wanted = phrase(query)
   const scored: { result: Result; score: number }[] = []
   for (const doc of docs) {
     if (options.directory !== undefined && doc.directory !== options.directory) continue
@@ -142,9 +163,19 @@ export function search(docs: Iterable<Doc>, query: string, options: SearchOption
     }
     if (seen.size < words.length) continue
     const titleMatch = words.every((word) => doc.foldedTitle.includes(word))
-    // Entries with the whole query first, so the snippet budget goes to them.
-    const best = matching.filter((entry) => words.every((word) => entry.folded.includes(word)))
-    const shown = (best.length > 0 ? best : matching).slice(0, options.snippets ?? 200)
+    // 0: the phrase itself, 1: all its words apart, 2: some words. Only entries with all words are checked for the
+    // phrase, and only they are shown while there are any, so the snippet budget goes to them.
+    const tier = (entry: Entry) =>
+      !words.every((word) => entry.folded.includes(word))
+        ? 2
+        : words.length === 1 || entry.folded.replace(/\s+/g, " ").includes(wanted)
+          ? 0
+          : 1
+    const ranked = matching
+      .map((entry, order) => ({ entry, order, tier: tier(entry), side: CONVERSATION.has(entry.kind) ? 0 : 1 }))
+      .sort((a, b) => a.tier - b.tier || a.side - b.side || a.order - b.order)
+    const best = ranked.filter((item) => item.tier < 2).map((item) => item.entry)
+    const shown = (best.length > 0 ? best : ranked.map((item) => item.entry)).slice(0, options.snippets ?? 200)
     scored.push({
       score: (titleMatch ? 1_000_000 : 0) + whole * 1000 + matching.length,
       result: {
@@ -154,7 +185,7 @@ export function search(docs: Iterable<Doc>, query: string, options: SearchOption
         rest: matching.length - shown.length,
         partial: best.length > 0,
         title: pieces(doc.title, ranges(doc.foldedTitle, words)),
-        hits: shown.map((entry) => ({ entry, pieces: snippet(entry, words) })),
+        hits: shown.map((entry) => ({ entry, pieces: snippet(entry, words, 120, wanted) })),
       },
     })
   }
