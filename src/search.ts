@@ -39,6 +39,24 @@ export interface Result {
   /** Matching entries not shown, and whether they hold only some of the terms. */
   readonly rest: number
   readonly partial: boolean
+  /** Higher ranks first: a title match, then entries holding every term, then all matching entries. */
+  readonly score: number
+}
+
+/** The order `search` returns, for merging results found in parts. */
+export function rank(a: Result, b: Result): number {
+  return b.score - a.score || b.doc.updated - a.doc.updated
+}
+
+/** Entries' folded text with runs of spaces as one, computed once per entry for the phrase check. */
+const spacedCache = new WeakMap<Entry, string>()
+export function spaced(entry: Entry): string {
+  let text = spacedCache.get(entry)
+  if (text === undefined) {
+    text = entry.folded.replace(/\s+/g, " ")
+    spacedCache.set(entry, text)
+  }
+  return text
 }
 
 /**
@@ -168,7 +186,7 @@ export function search(docs: Iterable<Doc>, query: string, options: SearchOption
     const tier = (entry: Entry) =>
       !words.every((word) => entry.folded.includes(word))
         ? 2
-        : words.length === 1 || entry.folded.replace(/\s+/g, " ").includes(wanted)
+        : words.length === 1 || spaced(entry).includes(wanted)
           ? 0
           : 1
     const ranked = matching
@@ -176,10 +194,12 @@ export function search(docs: Iterable<Doc>, query: string, options: SearchOption
       .sort((a, b) => a.tier - b.tier || a.side - b.side || a.order - b.order)
     const best = ranked.filter((item) => item.tier < 2).map((item) => item.entry)
     const shown = (best.length > 0 ? best : ranked.map((item) => item.entry)).slice(0, options.snippets ?? 200)
+    const score = (titleMatch ? 1_000_000 : 0) + whole * 1000 + matching.length
     scored.push({
-      score: (titleMatch ? 1_000_000 : 0) + whole * 1000 + matching.length,
+      score,
       result: {
         doc,
+        score,
         titleMatch,
         count: matching.length,
         rest: matching.length - shown.length,

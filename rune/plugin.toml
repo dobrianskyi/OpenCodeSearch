@@ -1,0 +1,11 @@
+id = "opencode-search"
+name = "OpenCodeSearch"
+version = "0.1.0"
+contract = "1.15"
+description = "Full-text search across OpenCode sessions"
+
+[[stores]]
+name = "sources"
+
+[[stores]]
+name = "keepFind"
