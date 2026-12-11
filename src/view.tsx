@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from
 import type { Context } from "@opencode/plugin/gui"
 import type { Entry, Kind } from "./extract"
 import type { SessionIndex } from "./indexer"
-import { search, terms, type Doc, type Piece, type Result } from "./search"
+import { search, type Doc, type Piece, type Result } from "./search"
 import { KIND_COLOR, P } from "./style"
 
 /** Labels of the kinds, in the order the filters list them. */
@@ -34,8 +34,8 @@ export interface ViewProps {
   readonly onQuery: (query: string) => void
   readonly kinds: readonly Kind[]
   readonly onKinds: (kinds: Kind[]) => void
-  /** Opens the session; with an entry, scrolls to it and highlights the words there. */
-  readonly open: (doc: Doc, entry?: Entry, words?: readonly string[]) => void
+  /** Opens the session; with an entry, scrolls to it and highlights the query there. */
+  readonly open: (doc: Doc, entry?: Entry, query?: string) => void
 }
 
 function Marked(props: { pieces: readonly Piece[] }) {
@@ -85,7 +85,7 @@ export function SearchView(props: ViewProps) {
   const current = () => results()[Math.min(selected(), results().length - 1)]
   /** Opens a result at a hit: the given one, else its first. */
   const go = (result: Result, entry?: Entry) =>
-    props.open(result.doc, entry ?? result.hits[0]?.entry, terms(debounced()))
+    props.open(result.doc, entry ?? result.hits[0]?.entry, debounced())
 
   createEffect(on(results, () => setSelected(0), { defer: true }))
   createEffect(

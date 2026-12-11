@@ -3,7 +3,7 @@ import { createEffect, getOwner, onCleanup, runWithOwner } from "solid-js"
 import { Command, createKeyed, Plugin, Store, Style, TitlebarItem, type DialogHandle, type ServerRef } from "@opencode/plugin/gui"
 import { KINDS, type Entry, type Kind } from "./extract"
 import { createIndex } from "./indexer"
-import type { Doc } from "./search"
+import { terms, type Doc } from "./search"
 import { reveal } from "./reveal"
 import { STYLE, TITLEBAR_TITLE } from "./style"
 import { SearchView } from "./view"
@@ -45,12 +45,15 @@ export default Plugin.define({
     // One reveal at a time: opening another place stops the one before.
     let revealing: AbortController | undefined
     ctx.signal.addEventListener("abort", () => revealing?.abort())
-    const open = (doc: Doc, entry?: Entry, words: readonly string[] = []) => {
+    const open = (doc: Doc, entry?: Entry, query = "") => {
       revealing?.abort()
       ctx.tabs.open({ server: doc.server, id: doc.id }, { focus: true })
       if (!entry) return
       const controller = (revealing = new AbortController())
-      void reveal({ session: doc.id, at: entry.at, words }, () => ctx.sessions.current()?.id, controller.signal).catch(() => {})
+      const host = { current: () => ctx.sessions.current()?.id, run: (command: string) => ctx.commands.run(command) }
+      void reveal({ session: doc.id, entry, entries: doc.entries, words: terms(query) }, query, host, controller.signal).catch(
+        (cause) => console.warn("[opencode-search] reveal failed", cause),
+      )
     }
 
     let query = ""
@@ -74,9 +77,9 @@ export default Plugin.define({
               onQuery={(value) => (query = value)}
               kinds={kinds()}
               onKinds={(next) => prefs.update((draft) => void (draft.kinds = next))}
-              open={(doc, entry, words) => {
+              open={(doc, entry, query) => {
                 close()
-                open(doc, entry, words)
+                open(doc, entry, query)
               }}
             />
           </ctx.ui.Dialog>

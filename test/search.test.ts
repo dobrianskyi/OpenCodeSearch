@@ -138,3 +138,19 @@ test("gives each entry the app's timeline ids: part ids per message, and the tur
     ],
   )
 })
+
+test("picks what to type into the app's find bar and which of its matches is ours", async () => {
+  const { needle, findIndex } = await import("../src/reveal.ts")
+  const entries = sessionEntries([
+    { id: "u1", type: "user", text: "Ёлка и PD-9 и pd-9", time: { created: 1 } },
+    { id: "a1", type: "assistant", time: { created: 2 }, content: [{ type: "tool", id: "t", name: "x", time: { created: 2 }, state: { status: "completed", input: { a: "PD-9" }, content: [{ type: "text", text: "PD-9" }] } }, { type: "text", text: "Ответ про PD-9 и ёлку" }] },
+  ])
+  const reply = entries.find((entry) => entry.kind === "assistant")!
+  // The whole query where the entry holds it, in the entry's own letters.
+  assert.equal(needle(reply, terms("ёлку pd-9"), "ёлку pd-9"), "ёлку")
+  assert.equal(needle(reply, terms("про pd-9"), "про pd-9"), "про PD-9")
+  assert.equal(needle(entries[0]!, terms("елка"), "елка"), "Ёлка")
+  // Two matches in the user message come first; tool text is not in the find bar.
+  assert.equal(findIndex(entries, reply, "PD-9"), 2)
+  assert.equal(findIndex(entries, entries[0]!, "PD-9"), 0)
+})
