@@ -35,13 +35,21 @@
 
 ## Установка
 
-Нужен OpenCode Desktop 2.4 или новее. Добавьте папку клона в `plugins` глобального `~/.config/opencode/opencode.jsonc` и перезапустите OpenCode Desktop:
+Нужен OpenCode Desktop 2.4 или новее, на Linux или macOS.
+
+```sh
+git clone https://github.com/dobrianskyi/OpenCodeSearch.git
+```
+
+Добавьте папку клона в `plugins` глобального `~/.config/opencode/opencode.jsonc` и перезапустите OpenCode Desktop:
 
 ```jsonc
 {
   "plugins": ["/path/to/OpenCodeSearch"]
 }
 ```
+
+Плагин появится в Settings → Extensions → Plugins. Папку клона не перемещайте: OpenCode загружает плагин из неё. Обновление: `git pull` и перезапуск. На macOS сочетание клавиш `Cmd+Shift+K`.
 
 Собранный `dist/` лежит в репозитории, поэтому Node.js для установки не нужен.
 
