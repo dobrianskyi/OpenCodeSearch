@@ -96,7 +96,7 @@ export function SearchView(props: ViewProps) {
   )
 
   const date = (time: number) =>
-    new Intl.DateTimeFormat(ctx.locale.locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(time)
+    new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(time)
 
   const keydown = (event: KeyboardEvent) => {
     const count = results().length

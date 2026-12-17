@@ -300,7 +300,8 @@ module.exports = plugin.defineWindow((ctx) => {
   const commands = ctx.GetService("Commands");
   const composer = ctx.GetService("Composer");
   const keepFind = ctx.GetService("Store").Value("keepFind", true);
-  const i18n = ctx.GetService("I18n");
+  const system = ctx.GetService("System");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const sources = ctx.GetService("Store").Value("sources", KINDS2.filter((kind) => kind !== "reasoning"));
   const editor = ctx.CreateEditor("");
   const changed = ctx.CreateSignal();
@@ -601,7 +602,10 @@ ${session.id}`;
   function when(ms) {
     if (!ms) return "";
     const days = (Date.now() - ms) / 864e5;
-    return i18n.Date(ms, days < 1 ? "time" : days < 300 ? "monthDay" : "monthDayYear");
+    const local = new Date(ms + system.UtcOffset(ms) * 1e3);
+    if (days < 1) return String(local.getUTCHours()).padStart(2, "0") + ":" + String(local.getUTCMinutes()).padStart(2, "0");
+    const date = months[local.getUTCMonth()] + " " + local.getUTCDate();
+    return days < 300 ? date : date + ", " + local.getUTCFullYear();
   }
   function chip({ key, text, icon, pressed, onPress, help }) {
     return ui.row({
@@ -742,7 +746,7 @@ ${session.id}`;
     id: "keep-find-open",
     title: "Keep Find in session open",
     description: "Open the session's Ctrl+F bar on start and whenever another session opens.",
-    keywords: "find ctrl+f search session open always \u043F\u043E\u0438\u0441\u043A",
+    keywords: "find ctrl+f search session open always",
     render: (view) => view.Memo("keep-find", keepFind.Version(), () => ui.switch({ checked: keepFind.Get(), label: "Keep Find in session open", onChange: (event) => keepFind.Set(!!event.checked) }))
   });
   ctx.AddCommand({

@@ -1,74 +1,45 @@
 # OpenCodeSearch
 
-Полнотекстовый поиск по сессиям [OpenCode Desktop](https://opencode.ai). Штатный поиск сессий смотрит только на заголовок, а этот плагин ищет по всему тексту: по вашим сообщениям, ответам, вызовам инструментов и выводу терминала. Например, по номеру задачи, которую создал агент, находится сессия, где её создали.
+Search the full text of [OpenCode Desktop](https://opencode.ai) sessions, including messages, assistant replies, tool calls and terminal output. For example, search for an issue number to find the conversation where an agent created it.
 
-## Где ищем
+## Search scope
 
-Только в сессиях, которые видны в списке слева:
+The plugin searches top-level sessions visible in the sidebar. It excludes subagent sessions, archived sessions and archived projects. Deleted sessions and history from older versions that the server no longer returns are unavailable.
 
-- без сессий субагентов (`parentID` пустой);
-- без архивных сессий и сессий из архивных проектов;
-- удалённые сессии и данные прошлых версий OpenCode сервер не отдаёт, их в поиске нет.
+The plugin uses the server API (`session.list({ parentID: null, archived: false })`), just like the built-in palette. It never reads or changes the database directly.
 
-Плагин берёт данные через API сервера, тем же запросом, что и штатная палитра (`session.list({ parentID: null, archived: false })`). Базу напрямую он не читает и ничего в ней не меняет.
+Enter several words to require all of them anywhere in a session. Use `"double quotes"` for an exact phrase. Search ignores case and treats the Russian letters **ё** and **е** as equivalent.
 
-## Как пользоваться
+## OpenCode Rune
 
-Интерфейс плагина на английском, как и у самого приложения.
-
-**Окно поиска** (Search session text): `Ctrl+Shift+K`, кнопка с лупой в заголовке окна (подпись «Search» появляется при наведении) или `/search текст` в поле ввода.
-
-- Слева найденные сессии, справа фрагменты с подсветкой совпадений и пометкой, откуда текст: вы, ассистент, инструмент (с именем), терминал.
-- `↑` `↓` выбирают сессию. Клик по фрагменту открывает сессию и прокручивает ленту прямо к нему, найденные слова подсвечиваются. `Enter`, двойной клик и кнопка «Open» ведут к первому фрагменту. `Esc` закрывает окно.
-- Слова через пробел ищутся вместе, в любом месте сессии. `"Фраза в кавычках"` ищется целиком. Регистр и ё/е не различаются.
-- Фильтры: источники текста (по умолчанию всё, кроме рассуждений модели) и проект. Выбор источников запоминается.
-
-**Палитра «Search everything»:** каждая видимая сессия добавлена в неё как пункт с её текстом. Введите номер задачи, и в группе «Sessions: full text» появится нужная сессия. Палитра показывает только саму сессию, фрагменты видны в окне поиска. В палитру идёт до 1 млн символов на сессию: сначала переписка, потом инструменты. Окно поиска ищет по всему тексту.
-
-Кнопку в заголовке можно убрать командой «Search session text: hide titlebar button». Сочетание клавиш меняется в Settings → Shortcuts. `Ctrl+Shift+F` занят штатным «Search sessions».
-
-## Индекс
-
-При запуске окна плагин читает все сообщения видимых сессий (страницами по 50, по 4 сессии параллельно) и держит текст в памяти окна. Затем он перечитывает только изменившиеся сессии: по событиям сервера (ответ закончен, сессия создана, переименована, перемещена в архив или удалена) и при каждом открытии окна поиска. Из вывода инструментов берётся только текст. Файлы и картинки пропускаются, очень длинный вывод обрезается до начала и конца (по 32 тыс. символов).
-
-## Переход к найденному месту
-
-В API плагинов нет прокрутки ленты, поэтому плагин опирается на то, что рисует само приложение:
-
-1. Если нужного хода ещё нет на экране (старая история длинной сессии), плагин ставит в адрес `#message-<id хода>`. Приложение само подгружает историю и прокручивает к этому ходу, как по ссылке на сообщение.
-2. **Ваши сообщения и ответы ассистента** открываются через встроенный поиск по сессии (`Ctrl+F` в сессии). Плагин вписывает найденный текст и листает до нужного совпадения, а приложение само выходит из режима следования за выводом, прокручивает и подсвечивает. Строка поиска остаётся открытой, `Enter` ведёт к следующему совпадению.
-3. **Инструменты, терминал и рассуждения** встроенный поиск не видит. К ним плагин прокручивает сам: находит часть по `data-timeline-part-id`, подсвечивает слова через CSS Custom Highlight API и на секунду обводит часть рамкой. Вывод инструментов в ленте обычно свёрнут, тогда видна обводка самого вызова.
-
-Каждый шаг пишется в консоль окна с префиксом `[opencode-search]`, на Linux это `~/.config/ai.opencode.desktop/logs/<время запуска>/renderer.log`. Если OpenCode поменяет внутреннюю разметку, переход перестанет работать, но сессия всё равно откроется.
-
-## Установка для OpenCode Rune
-
-Нужен Rune с API плагинов 1.15 (проверена сборка `dev-590`).
+Requires plugin API 1.15 (tested with `dev-590`).
 
 ```sh
+git clone https://github.com/dobrianskyi/OpenCodeSearch.git
+cd OpenCodeSearch
 ./install-rune.sh
 ```
 
-После установки перезапустите Rune или перезагрузите плагин в Settings → Extensions → Plugins и разрешите запуск. Поиск открывается кнопкой с лупой в заголовке боковой панели, рядом с меню, через `Ctrl+Shift+K` (`Cmd+Shift+K` на Mac) или `/search текст`. Поиск по полному тексту находится в отдельном окне плагина; он не добавляет сессии в общую палитру.
+Reload and approve the plugin in Settings → Extensions → Plugins. To update, run `git pull --ff-only` and `./install-rune.sh` again. The installer copies the bundle and icons from `rune/`.
 
-- Фильтры по источнику текста (вы, ассистент, инструменты, терминал, рассуждения, система) и по проекту.
-- Слева найденные сессии с проектом и числом совпадений, справа карточки фрагментов с иконкой источника и временем. Совпадения выделены цветом и подчёркиванием.
-- Клик по карточке открывает сессию и прокручивает ленту к ходу с найденным сообщением, ход коротко подсвечивается.
-- **Find in session всегда открыт.** Плагин держит открытой строку поиска по сессии (`Ctrl+F`, команда Rune `find`): при запуске, при переключении на другую сессию и при возвращении в окно. Фокус после этого возвращается в поле ввода. Если строку закрыть клавишей `Esc`, она снова откроется при следующем переключении сессии. Отключается переключателем «Keep Find in session open» в Settings → Plugins. Вписать в неё текст плагин не может: Rune не даёт плагинам задать запрос поиска.
+Open search with the magnifying glass in the sidebar header, `Ctrl+Shift+K` (`Cmd+Shift+K` on Mac) or `/search query`. Rune uses a separate search dialog rather than adding sessions to the global palette.
 
-Поиск работает порциями с паузами: Rune останавливает плагин, который работает больше 250 мс без перерыва. Шаги перехода пишутся в консоль плагина с префиксом `[opencode-search]`. Иконки плагина лежат в `rune/icons/` и копируются установщиком.
+- Filter by project or source: your messages, assistant replies, tools, terminal output, reasoning or system messages.
+- The left pane lists sessions, projects and match counts. The right pane shows excerpts with source icons, timestamps and highlighted matches.
+- Click an excerpt to open its session and briefly highlight the matching turn.
+- **Keep Find in session open** opens Rune's `Ctrl+F` bar at startup, when switching sessions and when returning to the window. Focus returns to the composer. If you close the bar with `Esc`, it reopens on the next session switch. Disable this in Settings → Plugins. Rune does not let plugins set the Find query.
 
-Для обновления запустите `./install-rune.sh` из обновлённого клона. Если меняли исходники, сначала выполните `npm run build:rune`.
+The plugin yields between batches because Rune stops plugins that run for more than 250 ms without yielding. Navigation diagnostics appear in the plugin console under `[opencode-search]`.
 
-## Установка для OpenCode Desktop (Electron)
+## OpenCode Desktop (Electron)
 
-Нужен OpenCode Desktop 2.4 или новее, на Linux или macOS.
+Requires OpenCode Desktop 2.4+ on Linux or macOS.
 
 ```sh
 git clone https://github.com/dobrianskyi/OpenCodeSearch.git
 ```
 
-Добавьте папку клона в `plugins` глобального `~/.config/opencode/opencode.jsonc` и перезапустите OpenCode Desktop:
+Add the checkout directory to `plugins` in `~/.config/opencode/opencode.jsonc` and reopen Desktop:
 
 ```jsonc
 {
@@ -76,25 +47,50 @@ git clone https://github.com/dobrianskyi/OpenCodeSearch.git
 }
 ```
 
-Плагин появится в Settings → Extensions → Plugins. Папку клона не перемещайте: OpenCode загружает плагин из неё. Обновление: `git pull` и перезапуск. На macOS сочетание клавиш `Cmd+Shift+K`.
+Check Settings → Extensions → Plugins. Keep the checkout in place because Desktop loads the plugin directly. The repository includes `dist/`, so installation does not require Node.js. To update, run `git pull --ff-only` and reopen Desktop.
 
-Собранный `dist/` лежит в репозитории, поэтому Node.js для установки не нужен.
+### Search session text
 
-## Как устроено
+Press `Ctrl+Shift+K` (`Cmd+Shift+K` on Mac), click the titlebar magnifying glass or type `/search query`.
 
-- `src/gui.tsx`: точка входа: команды, кнопка в заголовке, диалог, пункты палитры по сессиям.
-- `src/indexer.ts`: чтение сессий и сообщений через `ServerRef.client`, обновление по событиям.
-- `src/extract.ts`: извлечение текста из сообщений и ключевые слова для палитры.
-- `src/search.ts`: поиск, ранжирование и фрагменты с подсветкой.
-- `src/reveal.ts`: переход к найденному месту в ленте и подсветка.
-- `src/view.tsx`, `src/style.ts`: окно поиска и его стили на переменных темы OpenCode.
+- Select a session on the left with `↑` and `↓`. The right pane highlights matches in excerpts and identifies the author, tool or terminal.
+- Click an excerpt to jump to that match. Press `Enter`, double-click a session or click **Open** to jump to the first match. Press `Esc` to close.
+- Filter by project or text source. All sources except reasoning are enabled by default. The plugin remembers your source filters.
+- Use **Search session text: hide titlebar button** to hide the button. Customize shortcuts in Settings → Shortcuts. The native **Search sessions** command uses `Ctrl+Shift+F`.
 
-## Разработка
+**Search everything** also lists visible sessions under **Sessions: full text**. The palette indexes up to one million characters per session, prioritizing conversation over tool output. Open the search dialog for excerpts and the full index.
+
+### Indexing
+
+At window startup the plugin reads messages in pages of 50, processing four sessions at a time. The index stays in window memory. Server events and opening the search dialog refresh changed sessions, including completed replies, new sessions, renames, archives and deletions. Tool output is text only; files and images are skipped. Long output is limited to the first and last 32,000 characters.
+
+### Jumping to matches
+
+The Electron plugin API does not expose timeline scrolling, so navigation uses the app's own UI:
+
+1. If a turn is not loaded, `#message-<turn-id>` asks Desktop to load the history and scroll to that turn.
+2. For messages and assistant replies the plugin fills the built-in `Ctrl+F` bar and advances to the right occurrence. Desktop stops following live output, scrolls and highlights the match. The bar stays open; press `Enter` for the next occurrence.
+3. For tools, terminal output and reasoning, the plugin locates `data-timeline-part-id`, highlights text with the CSS Custom Highlight API and briefly outlines the part. For collapsed output only the tool call may be visible.
+
+Navigation logs use the `[opencode-search]` prefix. On Linux see `~/.config/ai.opencode.desktop/logs/<launch-time>/renderer.log`. If Desktop changes its markup, a session may still open even when the jump fails.
+
+## Development
+
+- `src/rune.cjs`: Rune search dialog and navigation.
+- `src/gui.tsx`: Electron commands, titlebar button, dialog and palette entries.
+- `src/indexer.ts`: session and message reads through `ServerRef.client` and event-driven updates.
+- `src/extract.ts`: message text and palette keywords.
+- `src/search.ts`: matching, ranking and highlighted excerpts.
+- `src/reveal.ts`: timeline navigation and highlighting.
+- `src/view.tsx` and `src/style.ts`: search UI and OpenCode theme variables.
 
 ```sh
-npm install
+npm ci
 npm run typecheck
-npm test          # node --test
-npm run build     # пересобрать dist/ (закоммитьте его вместе с исходниками)
-npm run dev       # пересборка dist/ при изменениях
+npm test
+npm run build:rune
+npm run build
+npm run dev  # Watch Electron sources
 ```
+
+Commit rebuilt bundles with source changes.

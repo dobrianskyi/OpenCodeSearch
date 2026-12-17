@@ -93,7 +93,7 @@ export default Plugin.define({
       id: "open",
       title: "Search session text",
       description: "Full-text search in the messages, replies and tool output of the sessions in the sidebar",
-      keywords: "search find text full-text sessions grep поиск",
+      keywords: "search find text full-text sessions grep",
       group: "Search",
       bind: "mod+shift+k",
       slash: { name: "search", arguments: true as const },

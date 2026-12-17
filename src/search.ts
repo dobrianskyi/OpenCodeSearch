@@ -63,7 +63,7 @@ export function spaced(entry: Entry): string {
  * The query's terms: words split on spaces, or a "quoted phrase" kept whole. Folded like the text, so the match
  * ignores case and ё/е.
  */
-/** Sentence punctuation around a word, as in "нет." or "(PD-1)"; the word's own dots and dashes stay. */
+/** Sentence punctuation around a word, as in "no." or "(PD-1)"; the word's own dots and dashes stay. */
 const EDGES = /^[(«“"'\[]+|[.,;:!?…)»”"'\]]+$/g
 
 export function terms(query: string): string[] {
@@ -113,7 +113,7 @@ export function pieces(text: string, marks: readonly [number, number][], offset 
 
 /**
  * The part of an entry around its best match, `radius` characters each side, cut at spaces where it can: the phrase
- * where the entry holds it, else the longest word, so a short word like "в" does not pick the place.
+ * where the entry holds it, else the longest word, so a short word like "a" does not pick the place.
  */
 export function snippet(entry: Entry, words: readonly string[], radius = 120, wanted = ""): Piece[] {
   const focus = [wanted, ...[...words].sort((a, b) => b.length - a.length)].find((word) => word && entry.folded.includes(word))
@@ -129,7 +129,7 @@ export function snippet(entry: Entry, words: readonly string[], radius = 120, wa
     const cut = entry.text.lastIndexOf(" ", end)
     if (cut > first[1]) end = cut
   }
-  // The phrase alone where it is the focus: its words one by one would also mark every stray "в".
+  // The phrase alone where it is the focus: its words one by one would also mark every stray "a".
   const marks = focus && focus === wanted ? [wanted] : words
   const out = pieces(entry.text.slice(start, end), ranges(entry.folded, marks, start, end), start)
   if (start > 0) out.unshift({ text: "…", mark: false })
